@@ -60,15 +60,16 @@ pub struct CloudflareConfig {
 
 impl Config {
     pub fn from_file() -> Result<Self> {
-        let base = std::fs::read_to_string("config.toml")
-            .context("cannot read config.toml")?;
-        let mut inner: Inner = toml::from_str(&base)
-            .context("failed to parse config.toml")?;
+        let settings = config::Config::builder()
+            .add_source(config::File::with_name("config"))
+            .add_source(config::File::with_name("config.local")
+                .required(false))
+            .build()
+            .context("failed to load config")?;
 
-        if let Ok(local) = std::fs::read_to_string("config.local.toml") {
-            inner = toml::from_str(&local)
-                .context("failed to parse config.toml")?;
-        }
+        let inner: Inner = settings
+            .try_deserialize()
+            .context("failed to deserialize config")?;
 
         Ok(Self(Arc::new(inner)))
     }
