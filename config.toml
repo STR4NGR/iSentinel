@@ -1,0 +1,29 @@
+[telegram_config]
+token = ".."
+admin_id = 123456789
+
+[bootstrap_config]
+listen = "0.0.0.0:8443"
+script_dir = "./scripts"
+
+[inbound_vps_config]
+api_key = "..."
+name = "..."
+product_id = 999
+os_id = 999
+ssh_key_id = 999
+period = "hour"
+
+[outbound_vps_config]
+provider = "vultr"
+
+[outbound_vps_config.vultr]
+token = "..."
+plan_id = "..."
+os_id = "..."
+
+[cloudflare_config]
+token = "..."
+zone_id = "..."
+record_id = "..."
+record_name = "..."
