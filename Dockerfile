@@ -19,6 +19,8 @@ WORKDIR /app
 COPY --from=builder --chown=10001:10001 \
     /app/target/release/isentinel /app/isentinel
 
+COPY --chown=10001:10001 config.toml /app/config.toml
+
 USER 10001:10001
 
 ENTRYPOINT ["/app/isentinel"]
