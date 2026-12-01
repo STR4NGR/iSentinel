@@ -1,0 +1,14 @@
+# Build output
+/target/
+
+# Environment variables
+.env
+config.local.toml
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
