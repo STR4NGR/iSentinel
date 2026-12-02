@@ -1,5 +1,6 @@
 mod config;
 pub mod bot;
+mod providers;
 
 use anyhow::Result;
 use tracing::info;

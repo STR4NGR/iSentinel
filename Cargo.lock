@@ -983,6 +983,7 @@ name = "isentinel"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "async-trait",
  "config",
  "reqwest 0.13.5",
  "serde",

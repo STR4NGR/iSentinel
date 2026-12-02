@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::sync::Arc;
 use anyhow::{ Context, Result };
 use serde::Deserialize;
@@ -8,10 +9,11 @@ pub struct Config(Arc<Inner>);
 #[derive(Debug, Deserialize, Clone)]
 struct Inner {
     pub telegram_config: TelegramConfig,
-    pub bootstrap_config: BootstrapConfig,
     pub inbound_vps_config: InboundVpsConfig,
     pub outbound_vps_config: OutboundVpsConfig,
-    pub cloudflare_config: CloudflareConfig
+    pub dynamic_dns_config: DynamicDnsConfig,
+    pub vps_provider: VPSProviders,
+    pub ddns_provider: DDNSProviders,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -20,26 +22,44 @@ pub struct TelegramConfig {
     pub admin_id: u64,
 }
 
+// --- Provider selection ---
 #[derive(Debug, Deserialize, Clone)]
-pub struct BootstrapConfig {
-    pub listen: String,
-    pub script_dir : String,
+pub struct ProviderSelection {
+    pub provider: String,
+    pub api_key: String,
 }
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct InboundVpsConfig {
-    pub api_key: String,
-    pub name: Option<String>,
-    pub product_id: Option<i64>,
-    pub os_id: Option<i64>,
-    pub ssh_key_id: Option<i64>,
-    pub period: Option<String>,
+    #[serde(flatten)]
+    pub selection: ProviderSelection,
 }
 
 #[derive(Debug, Deserialize, Clone)]
 pub struct OutboundVpsConfig {
+    #[serde(flatten)]
+    pub selection: ProviderSelection,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct DynamicDnsConfig {
     pub provider: String,
+}
+
+// --- VPS providers ---
+#[derive(Debug, Deserialize, Clone)]
+pub struct VPSProviders {
+    pub aeza: Option<AezaConfig>,
     pub vultr: Option<VultrConfig>,
+}
+
+#[derive(Debug, Deserialize, Clone)]
+pub struct AezaConfig {
+    pub name: String,
+    pub product_id: i64,
+    pub os_id: i64,
+    pub ssh_key_id: i64,
+    pub period: String
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -48,6 +68,12 @@ pub struct VultrConfig {
     pub plan_id: Option<String>,
     pub region: Option<String>,
     pub os_id: Option<String>,
+}
+
+// --- DDNS providers ---
+#[derive(Debug, Deserialize, Clone)]
+pub struct DDNSProviders {
+    pub cloudflare: Option<CloudflareConfig>,
 }
 
 #[derive(Debug, Deserialize, Clone)]
@@ -75,8 +101,9 @@ impl Config {
     }
 
     pub fn telegram_config(&self) -> &TelegramConfig { &self.0.telegram_config }
-    pub fn bootstrap_config(&self) -> &BootstrapConfig { &self.0.bootstrap_config }
     pub fn inbound_vps_config(&self) -> &InboundVpsConfig { &self.0.inbound_vps_config }
     pub fn outbound_vps_config(&self) -> &OutboundVpsConfig { &self.0.outbound_vps_config }
-    pub fn cloudflare_config(&self) -> &CloudflareConfig { &self.0.cloudflare_config }
+    pub fn dynamic_dns_config(&self) -> &DynamicDnsConfig { &self.0.dynamic_dns_config }
+    pub fn vps_provider(&self) -> &VPSProviders { &self.0.vps_provider }
+    pub fn ddns_provider(&self) -> &DDNSProviders { &self.0.ddns_provider }
 }
