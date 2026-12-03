@@ -65,8 +65,6 @@ pub struct CreateOrderParams {
     pub name: String,
     pub count: u32,
     pub parameters: serde_json::Value,
-    #[serde(rename = "os", skip_serializing_if = "Option::is_none")]
-    pub os_id: Option<i64>,
     #[serde(rename = "sshKeysIds", skip_serializing_if = "Option::is_none")]
     pub ssh_keys: Option<Vec<i64>>,
     #[serde(rename = "userData", skip_serializing_if = "Option::is_none")]
@@ -289,11 +287,11 @@ impl VPSProvider for AezaClient {
             name: config.name.clone(),
             count: 1,
             parameters: serde_json::json!({
+                "os": config.os_id,
                 "cpu": 1,
                 "ram": 2,
                 "rom": 30
             }),
-            os_id: Some(config.os_id),
             ssh_keys: Some(vec![config.ssh_key_id]),
             user_data: None,
             auto_prolong: Some(false)
