@@ -12,6 +12,11 @@ pub trait VPSProvider: Send + Sync {
     async fn deploy(&self) -> Result<String, String>;
     async fn status(&self) -> Result<String, String>;
     async fn info(&self) -> Result<ProviderInfo, String>;
+    async fn wait_until_active(
+        &self,
+        interval: std::time::Duration,
+        timeout: std::time::Duration,
+    ) -> Result<String, String>;
 }
 
 #[async_trait]

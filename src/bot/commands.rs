@@ -80,7 +80,41 @@ pub async fn handle(
                     return Ok(());
                 }
             };
+            let notify_bot = bot.clone();
+            let admin_chat_id = msg.chat.id;
+            let is_deploy = matches!(action, VPSAction::Deploy);
             run_vps_action(&bot, &msg, action, provider.as_ref()).await?;
+
+            if is_deploy {
+                let provider = provider;
+                tokio::spawn(async move {
+                    match provider.wait_until_active(
+                        std::time::Duration::from_secs(30),
+                        std::time::Duration::from_secs(30 * 60),
+                    ).await {
+                        Ok(text) => {
+                            if let Err(e) = notify_bot
+                                .send_message(admin_chat_id, text)
+                                .await
+                            {
+                                tracing::error!(
+                                    "Failed to notify admin: {}",e);
+                            }
+                        }
+                        Err(e) => {
+                            tracing::error!(
+                                "VPS activation monitoring failed: {}", e
+                            );
+
+                            let _ = notify_bot
+                                .send_message(
+                                    admin_chat_id,
+                                    format!("❌ VPS activation timeout/error:\n{}", e)
+                                ).await;
+                        }
+                    }
+                });
+            }
         }
         Command::Outbound(action) => {
             todo!()

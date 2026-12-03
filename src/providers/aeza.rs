@@ -1,3 +1,4 @@
+use std::time::Duration;
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize };
 use serde_json::Value;
@@ -231,6 +232,46 @@ impl AezaClient {
 
     }
 
+    /// Pooling activations status
+    pub async fn wait_until_active(
+        &self,
+        name: &str,
+        interval: std::time::Duration,
+        timeout: std::time::Duration,
+    ) -> Result<Service> {
+        let start = std::time::Instant::now();
+
+        loop {
+            if start.elapsed() >= timeout {
+                return Err(anyhow!(
+                    "Timeout waiting for service {} to become active",
+                    name
+                ));
+            }
+
+            match self.service_by_name(name).await {
+                Ok(Some(service)) => {
+                    info!(
+                        "VPS {} status {}",
+                        service.name,
+                        service.status
+                    );
+
+                    if service.status.eq_ignore_ascii_case("active") {
+                        return Ok(service);
+                    }
+                }
+                Ok(None) => {
+                    debug!("VPS {} not found", name);
+                }
+                Err(e) => {
+                    tracing::warn!("Failed to check VPS status {}", e);
+                }
+            }
+            tokio::time::sleep(interval).await;
+        }
+    }
+
     /// Suspend (stop) a service
     pub async fn suspend_service(&self, id: i64) -> Result<()> {
         self.post_no_body(&format!("services/{}/ctl/suspend", id)).await?;
@@ -248,8 +289,6 @@ impl AezaClient {
         self.post_no_body(&format!("services/{}/ctl/restart", id)).await?;
         Ok(())
     }
-
-
 
     // --- Product & OS ---
     /// Available VPS products (plans)
@@ -340,13 +379,10 @@ impl VPSProvider for AezaClient {
         info!("AEZA VPS deployment requested: {}", config.name);
 
         Ok(format!(
-            "🚀 VPS deployment requested!\n\n\
+            "⏳ VPS creation request accepted!\n\n\
             Name: {}\n\
-            Response:\n{}",
-            config.name,
-            serde_json::to_string_pretty(&response)
-                .unwrap_or_else(|_| response.to_string())
-        ))
+            Waiting for activation...",
+            config.name))
     }
 
     async fn status(&self) -> std::result::Result<String, String> {
@@ -438,5 +474,30 @@ impl VPSProvider for AezaClient {
             text,
             file: None,
         })
+    }
+
+    async fn wait_until_active(
+        &self,
+        interval: Duration,
+        timeout: Duration
+    ) -> Result<String, String> {
+        let service = self
+            .wait_until_active(
+                &self.config.name,
+                interval,
+                timeout,
+            )
+            .await
+            .map_err(|e| format!("{:#}", e))?;
+
+        Ok(format!(
+            "🚀 VPS successfully activated! \n\n\
+            Name: {}\n\
+            ID: {}\n\
+            Status: {}",
+            service.name,
+            service.id,
+            service.status
+        ))
     }
 }
