@@ -65,7 +65,7 @@ pub struct CreateOrderParams {
     pub name: String,
     pub count: u32,
     pub parameters: serde_json::Value,
-    #[serde(rename = "osId", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "os", skip_serializing_if = "Option::is_none")]
     pub os_id: Option<i64>,
     #[serde(rename = "sshKeysIds", skip_serializing_if = "Option::is_none")]
     pub ssh_keys: Option<Vec<i64>>,
