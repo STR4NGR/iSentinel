@@ -108,11 +108,38 @@ async fn run_vps_action(
             }
         }
         VPSAction::Status => {
-            todo!()
+            bot.send_message(
+                msg.chat.id,
+                "🔍 Checking VPS status..."
+            ).await?;
+
+            match provider.status().await {
+                Ok(text) => {
+                    bot.send_message(msg.chat.id, text).await?;
+                }
+                Err(e) => {
+                    bot.send_message(
+                        msg.chat.id,
+                        format!("❌ Failed to get VPS status:\n{}", e)
+                    ).await?;
+                }
+            }
         }
+
         VPSAction::Info => {
-            todo!()
+            match provider.info().await {
+                Ok(info) => {
+                    bot.send_message(msg.chat.id, info.text).await?;
+                }
+                Err(e) => {
+                    bot.send_message(
+                        msg.chat.id,
+                        format!("❌ Failed to get VPS info:\n{}", e)
+                    ).await?;
+                }
+            }
         }
     }
+
     Ok(())
 }

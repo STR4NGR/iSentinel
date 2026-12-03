@@ -350,10 +350,91 @@ impl VPSProvider for AezaClient {
     }
 
     async fn status(&self) -> std::result::Result<String, String> {
-        todo!()
+        let config = &self.config;
+
+        let service = self
+            .service_by_name(&config.name)
+            .await
+            .map_err(|e| format!("failed to get VPS status: {:#}", e))?;
+
+        match service {
+            Some(service) => {
+                Ok(format!(
+                    "🖥 VPS Status\n\n\
+                Name: {}\n\
+                ID: {}\n\
+                Status: {}\n\
+                IP: {}\n\
+                Product ID: {}\n\
+                Expires: {}",
+                    service.name,
+                    service.id,
+                    service.status,
+                    service.ip.as_deref().unwrap_or("not assigned"),
+                    service.product_id,
+                    service.expire_at.as_deref().unwrap_or("unknown"),
+                ))
+            }
+
+            None => {
+                Ok(format!(
+                    "⏳ VPS not found\n\n\
+                Name: {}\n\
+                The VPS may still be provisioning or the order has not been processed yet.",
+                    config.name
+                ))
+            }
+        }
     }
 
     async fn info(&self) -> std::result::Result<ProviderInfo, String> {
-        todo!()
+        let config = &self.config;
+
+        let products = self
+            .list_products()
+            .await
+            .map_err(|e| format!("failed to get products: {:#}", e))?;
+
+        let product = products
+            .iter()
+            .find(|p| p.id == config.product_id);
+
+        let text = match product {
+            Some(product) => {
+                format!(
+                    "AEZA VPS Provider\n\n\
+                VPS name: {}\n\
+                Product: {}\n\
+                Product ID: {}\n\
+                Product type: {}\n\
+                Available: {}\n\
+                OS ID: {}\n\
+                Period: {}",
+                    config.name,
+                    product.name,
+                    product.id,
+                    product.product_type.name,
+                    product.is_available,
+                    config.os_id,
+                    config.period,
+                )
+            }
+
+            None => {
+                format!(
+                    "AEZA VPS Provider\n\n\
+                VPS name: {}\n\
+                Product ID: {}\n\
+                Product not found in available products.",
+                    config.name,
+                    config.product_id,
+                )
+            }
+        };
+
+        Ok(ProviderInfo {
+            text,
+            file: None,
+        })
     }
 }
