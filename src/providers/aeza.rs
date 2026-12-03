@@ -61,7 +61,9 @@ pub struct CreateOrderRequest {
 pub struct CreateOrderParams {
     #[serde(rename = "productId")]
     pub product_id: i64,
-    pub period: String,
+    pub term: String,
+    #[serde(rename = "termCount")]
+    pub term_count: u32,
     pub name: String,
     pub count: u32,
     pub parameters: serde_json::Value,
@@ -101,6 +103,13 @@ impl AezaClient {
             config,
         }
     }
+
+    fn url(&self, path: &str) -> String {
+        format!("{}/{}",
+                API_BASE_URL,
+                path.trim_start_matches('/'))
+    }
+
 
     async fn get<T: for<'de> Deserialize<'de>>(&self, path: &str) -> Result<T> {
         let url = format!("{}/{}", API_BASE_URL, path.trim_start_matches('/'));
@@ -283,7 +292,8 @@ impl VPSProvider for AezaClient {
         // 2. Create VPS
         let params = CreateOrderParams {
             product_id: config.product_id,
-            period: config.period.clone(),
+            term: config.period.clone(),
+            term_count: 1,
             name: config.name.clone(),
             count: 1,
             parameters: serde_json::json!({
