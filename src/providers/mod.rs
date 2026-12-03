@@ -1,5 +1,5 @@
 mod aeza;
-
+use crate::config::Config;
 use async_trait::async_trait;
 
 pub struct ProviderInfo {
@@ -18,4 +18,30 @@ pub trait VPSProvider: Send + Sync {
 pub trait CheckpointProvider: Send + Sync {
     async fn set_dns(&self, ip: &str) -> Result<String, String>;
     async fn info(&self) -> Result<ProviderInfo, String>;
+}
+pub fn build_inbound(cfg: &Config) -> anyhow::Result<Box<dyn VPSProvider>> {
+    let selection = &cfg.inbound_vps_config().selection;
+
+    match selection.provider.as_str() {
+        "aeza" => {
+            let aeza_config = cfg
+                .vps_provider()
+                .aeza
+                .clone()
+                .ok_or_else(|| anyhow::anyhow!("aeza config not found"))?;
+
+            Ok(Box::new(
+                aeza::AezaClient::new(
+                    selection.api_key.clone(),
+                    aeza_config,
+                )
+            ))
+        }
+        "vultr" => {
+            anyhow::bail!("vultr config not found");
+        }
+        provider => {
+            anyhow::bail!("unknown provider {}", provider);
+        }
+    }
 }

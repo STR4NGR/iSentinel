@@ -1,13 +1,51 @@
+use std::str::FromStr;
 use teloxide::{ prelude::*, utils::command::BotCommands };
 use crate::{ config::Config, bot::guard };
+use crate::providers::{ self, ProviderInfo };
+
+#[derive(Clone, Debug)]
+pub enum VPSAction { Deploy, Status, Info }
+impl FromStr for VPSAction {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        match s.trim() {
+            "deploy" => Ok(Self::Deploy),
+            "status" => Ok(Self::Status),
+            "info" => Ok(Self::Info),
+            "" => Err("no subcommand given".into()),
+            other => Err(format!("unknown subcommand: {other}")),
+        }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub enum CheckpointAction { SetDNS(String), Info }
+impl FromStr for CheckpointAction {
+    type Err = String;
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        if let Some(ip) = s.strip_prefix("setdns ") {
+            return Ok(CheckpointAction::SetDNS(ip.trim().to_string()));
+        }
+        match s {
+            "info" => Ok(Self::Info),
+            "" => Err("no subcommand given".into()),
+            other => Err(format!("unknown subcommand: {other}")),
+        }
+    }
+}
 
 #[derive(BotCommands, Clone)]
 #[command(rename_rule = "lowercase", description = "veil commands:")]
 pub enum Command {
     #[command(description = "show this help text", rename = "?")]
     Help,
-    #[command(description = "deploy outbound_vps", rename = "deployoutbound")]
-    DeployOutboundVps
+    #[command(description = "inbound vps: /inbound deploy | status | info")]
+    Inbound(VPSAction),
+    #[command(description = "outbound vps: /outbound deploy | status | info")]
+    Outbound(VPSAction),
+    #[command(description = "checkpoint (dns): /checkpoint setdns 1.2.3.4 | info")]
+    Checkpoint(CheckpointAction),
 }
 
 pub async fn handle(
@@ -24,18 +62,57 @@ pub async fn handle(
     match cmd {
         Command::Help => {
             bot.send_message(msg.chat.id,
-                             "/info provider_name - get provider info\n\
-                                   /setdns 1.2.3.4 - set 1.2.3.4 to cloudflare dns\n\
-                                   /deployinbound - deploy inbound VPS\n\
-                                   /deployoutbound - deploy outbound VPS\n\
-                                   /inboundstatus - get inbound VPS status").await?;
+                             "/inbound  deploy | status | info\n\
+                                   /outbound deploy | status | info\n\
+                                   /checkpoint setdns 1.2.3.4 | info").await?;
         }
+        Command::Inbound(action) => {
+            let provider = match providers::build_inbound(&cfg) {
+                Ok(provider) => provider,
+                Err(e) => {
+                    tracing::error!("failed to build inbound provider: {:#}", e);
 
-        Command::DeployOutboundVps => {
-            bot.send_message(msg.chat.id, "🚧 /deployoutbound VPS - TODO: not wired yet").await?;
+                    bot.send_message(
+                        msg.chat.id,
+                        format!("❌ failed to initialize provider: {}", e),
+                    ).await?;
+
+                    return Ok(());
+                }
+            };
+            run_vps_action(&bot, &msg, action, provider.as_ref()).await?;
         }
-
+        Command::Outbound(action) => {
+            todo!()
+        }
+        Command::Checkpoint(action) => {
+            todo!()
+        }
     }
 
+    Ok(())
+}
+
+async fn run_vps_action(
+    bot: &Bot,
+    msg: &Message,
+    action: VPSAction,
+    provider: &dyn providers::VPSProvider,
+) -> ResponseResult<()> {
+    match action {
+        VPSAction::Deploy => {
+            bot.send_message(msg.chat.id, "⏳ deploying...").await?;
+            match provider.deploy().await {
+                Ok(text) => { bot.send_message(msg.chat.id, text).await?; }
+                Err(e) => { bot.send_message(msg.chat.id, format!("❌ {e}")).await?; }
+            }
+        }
+        VPSAction::Status => {
+            todo!()
+        }
+        VPSAction::Info => {
+            todo!()
+        }
+    }
     Ok(())
 }
