@@ -63,6 +63,8 @@ pub struct CreateOrderParams {
     pub product_id: i64,
     pub period: String,
     pub name: String,
+    pub count: u32,
+    pub parameters: serde_json::Value,
     #[serde(rename = "osId", skip_serializing_if = "Option::is_none")]
     pub os_id: Option<i64>,
     #[serde(rename = "sshKeysIds", skip_serializing_if = "Option::is_none")]
@@ -285,13 +287,19 @@ impl VPSProvider for AezaClient {
             product_id: config.product_id,
             period: config.period.clone(),
             name: config.name.clone(),
+            count: 1,
+            parameters: serde_json::json!({
+                "cpu": 1,
+                "ram": 2,
+                "rom": 30
+            }),
             os_id: Some(config.os_id),
             ssh_keys: Some(vec![config.ssh_key_id]),
             user_data: None,
             auto_prolong: Some(false)
         };
 
-        let resonse = self
+        let response = self
             .create_service(params)
             .await
             .map_err(|e| format!("failed to create VPS: {:#}", e))?;
@@ -303,8 +311,8 @@ impl VPSProvider for AezaClient {
             Name: {}\n\
             Response:\n{}",
             config.name,
-            serde_json::to_string_pretty(&resonse)
-                .unwrap_or_else(|_| resonse.to_string())
+            serde_json::to_string_pretty(&response)
+                .unwrap_or_else(|_| response.to_string())
         ))
     }
 
