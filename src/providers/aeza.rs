@@ -203,7 +203,32 @@ impl AezaClient {
             method: "balance".into(),
             orders: vec![params],
         };
-        self.post("services/orders", &request).await
+
+        let url = self.url("/services/orders");
+
+        let resp = self.http
+            .post(&url)
+            .header("X-API-Key", &self.api_key)
+            .json(&request)
+            .send()
+            .await?;
+
+        let status = resp.status();
+        let body = resp.text().await?;
+
+        if !status.is_success() {
+            return Err(anyhow!(
+                "AEZA API error {}: {}",
+                status,
+                body
+            ));
+        }
+
+        let json: Value = serde_json::from_str(&body)
+            .unwrap_or_else(|_| panic!("AEZA response: {}", body));
+
+        Ok(json)
+
     }
 
     /// Suspend (stop) a service
