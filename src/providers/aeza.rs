@@ -15,7 +15,7 @@ pub struct Service {
     pub name: String,
     pub status: String,
     #[serde(rename = "productId")]
-    pub product_id: i64,
+    pub product_id: Option<i64>,
     #[serde(rename = "expireAt")]
     pub expire_at: Option<String>,
     pub ip: Option<String>,
@@ -371,7 +371,9 @@ impl VPSProvider for AezaClient {
                     service.id,
                     service.status,
                     service.ip.as_deref().unwrap_or("not assigned"),
-                    service.product_id,
+                    service.product_id
+                        .map(|id| id.to_string())
+                        .unwrap_or_else(|| "unknown".to_string()),
                     service.expire_at.as_deref().unwrap_or("unknown"),
                 ))
             }
