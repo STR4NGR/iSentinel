@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize };
 use serde_json::Value;
 use tracing::{ info, debug };
 use async_trait::async_trait;
-use super::{ VPSProvider, ProviderInfo };
+use crate::config::AezaConfig;
+use super::{VPSProvider, ProviderInfo };
 
 const API_BASE_URL: &str = "https://my.aeza.net/api/v2";
 
@@ -64,7 +65,7 @@ pub struct CreateOrderParams {
     pub name: String,
     #[serde(rename = "osId", skip_serializing_if = "Option::is_none")]
     pub os_id: Option<i64>,
-    #[serde(rename = "sshKeys", skip_serializing_if = "Option::is_none")]
+    #[serde(rename = "sshKeysIds", skip_serializing_if = "Option::is_none")]
     pub ssh_keys: Option<Vec<i64>>,
     #[serde(rename = "userData", skip_serializing_if = "Option::is_none")]
     pub user_data: Option<String>,
@@ -87,13 +88,18 @@ struct AezaResponse<T> {
 pub struct AezaClient {
     http: reqwest::Client,
     api_key: String,
+    config: AezaConfig,
 }
 
 impl AezaClient {
-    pub fn new(api_key: String) -> Self {
-        let http = reqwest::Client::new();
-        debug!("AezaClient created");
-        Self { http, api_key }
+    pub fn new(
+        api_key: String,
+        config: AezaConfig) -> Self {
+        Self {
+            http: reqwest::Client::new(),
+            api_key,
+            config,
+        }
     }
 
     async fn get<T: for<'de> Deserialize<'de>>(&self, path: &str) -> Result<T> {
@@ -209,6 +215,8 @@ impl AezaClient {
         Ok(())
     }
 
+
+
     // --- Product & OS ---
     /// Available VPS products (plans)
     pub async fn list_products(&self) -> Result<Vec<Product>> {
@@ -250,7 +258,54 @@ impl AezaClient {
 #[async_trait]
 impl VPSProvider for AezaClient {
     async fn deploy(&self) -> std::result::Result<String, String> {
-        todo!()
+        let config = &self.config;
+
+        // 1. Check if VPS already exist
+        let existing = self
+            .service_by_name(&config.name)
+            .await
+            .map_err(|e| format!("failed to check VPS: {:#}", e))?;
+
+        if let Some(service) = existing {
+            return Ok(format!(
+                "⚠️ VPS already exists! \n\n\
+                Name: {}\n\
+                ID: {}\n\
+                Status: {}\n\
+                IP: {}",
+                service.name,
+                service.id,
+                service.status,
+                service.ip.as_deref().unwrap_or("not assigned")
+            ));
+        }
+
+        // 2. Create VPS
+        let params = CreateOrderParams {
+            product_id: config.product_id,
+            period: config.period.clone(),
+            name: config.name.clone(),
+            os_id: Some(config.os_id),
+            ssh_keys: Some(vec![config.ssh_key_id]),
+            user_data: None,
+            auto_prolong: Some(false)
+        };
+
+        let resonse = self
+            .create_service(params)
+            .await
+            .map_err(|e| format!("failed to create VPS: {:#}", e))?;
+
+        info!("AEZA VPS deployment requested: {}", config.name);
+
+        Ok(format!(
+            "🚀 VPS deployment requested!\n\n\
+            Name: {}\n\
+            Response:\n{}",
+            config.name,
+            serde_json::to_string_pretty(&resonse)
+                .unwrap_or_else(|_| resonse.to_string())
+        ))
     }
 
     async fn status(&self) -> std::result::Result<String, String> {

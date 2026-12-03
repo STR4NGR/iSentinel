@@ -11,7 +11,7 @@ pub async fn start(cfg: Config) -> anyhow::Result<()> {
     let admin_id = i64::try_from(cfg.telegram_config().admin_id)
         .context("admin_id is too large")?;
 
-    let _ = bot.send_message(ChatId(admin_id), "[iSentinel] is started!")
+    let _ = bot.send_message(ChatId(admin_id), "✅ Bot is started!")
         .await
         .context("Failed to send admin notification")?;
 

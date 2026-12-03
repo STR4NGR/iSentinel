@@ -91,7 +91,7 @@ impl Config {
             .add_source(config::File::with_name("config.local")
                 .required(false))
             .build()
-            .context("failed to load config")?;
+            .context("failed to load config")?; 
 
         let inner: Inner = settings
             .try_deserialize()

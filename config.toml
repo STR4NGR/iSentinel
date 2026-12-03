@@ -16,8 +16,8 @@ provider = "cloudflare"
 [vps_provider.aeza]
 name = "..."
 product_id = 999
-os_id = 999
-ssh_key_id = 999
+os_id = 99
+ssh_key_id = 9999
 period = "hour"
 
 [vps_provider.vultr]
