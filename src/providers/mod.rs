@@ -22,6 +22,13 @@ pub trait CheckpointProvider: Send + Sync {
 pub fn build_inbound(cfg: &Config) -> anyhow::Result<Box<dyn VPSProvider>> {
     let selection = &cfg.inbound_vps_config().selection;
 
+    tracing::info!(
+        "AEZA provider: {}, API key present: {}, key length: {}",
+        selection.provider,
+        !selection.api_key.trim().is_empty(),
+        selection.api_key.trim().len()
+    );
+
     match selection.provider.as_str() {
         "aeza" => {
             let aeza_config = cfg
